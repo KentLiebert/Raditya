@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pendukung Keputusan Multi-Role Kamera Mirrorless</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #2ecc71;
+            --accent-hover: #27ae60;
+            --bg: #f4f6f9;
+            --card: #ffffff;
+            --text: #333333;
+            --muted: #7f8c8d;
+        }
+        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 0; background-color: var(--bg); color: var(--text); }
+        .navbar { background-color: var(--primary); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .navbar h2 { margin: 0; font-size: 18px; }
+        .nav-links button { background: none; border: none; color: white; margin-left: 15px; cursor: pointer; font-weight: 600; }
+        .container { max-width: 1000px; margin: 30px auto; padding: 0 20px; }
+        .card { background: var(--card); padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 25px; }
+        .page { display: none; }
+        .active { display: block; }
+        .form-group { margin-bottom: 15px; display: flex; flex-direction: column; }
+        .form-group label { font-weight: 600; margin-bottom: 5px; font-size: 14px; }
+        .form-group input, .form-group select { padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; border-radius: 6px; overflow: hidden; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #edf2f7; font-size: 14px; }
+        th { background-color: var(--primary); color: white; }
+        button.btn { background-color: var(--accent); color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; transition: background 0.2s; }
+        button.btn:hover { background-color: var(--accent-hover); }
+        .badge { padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; background: #e2e8f0; }
+        .badge-verifikator { background: #fef3c7; color: #d97706; }
+        .badge-petugas { background: #edf2f7; color: #4a5568; }
+        .badge-user { background: #e1effe; color: #1e429f; }
+    </style>
+</head>
+<body>
+
+    <div class="navbar" id="main-nav" style="display: none;">
+        <h2>Sistem SPK Kamera Mirrorless <span id="user-role-badge" class="badge"></span></h2>
+        <div class="nav-links">
+            <button onclick="switchPage('dashboard')">Dashboard</button>
+            <button onclick="switchPage('bobot')">Form Bobot</button>
+            <button onclick="switchPage('alternatif')">Form Alternatif</button>
+            <button onclick="switchPage('kalkulasi')">Form Recommendation</button>
+            <button onclick="logout()" style="color: #ff7675;">Logout</button>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <div id="page-login" class="page active" style="max-width: 400px; margin: 100px auto;">
+            <div class="card">
+                <h3 style="margin-top:0; text-align:center;">Login Otorisasi Sistem</h3>
+                <div class="form-group">
+                    <label>Pilih Hak Akses</label>
+                    <select id="login-role">
+                        <option value="verifikator">Admin - Verifikator</option>
+                        <option value="petugas">Admin - Petugas Data</option>
+                        <option value="user">User / Pengambil Keputusan Umum</option>
+                    </select>
+                </div>
+                <button class="btn" style="width: 100%; margin-top: 10px;" onclick="login()">Masuk ke Sistem</button>
+            </div>
+        </div>
+
+        <div id="page-dashboard" class="page">
+            <div class="card">
+                <h2>Dashboard Ringkasan</h2>
+                <p>Selamat datang di panel utama sistem evaluasi kriteria terpadu.</p>
+            </div>
+
+            <div class="card" id="csv-upload-section" style="display: none;">
+                <h3>📁 Tambah Data Berkas via CSV (Petugas Data Only)</h3>
+                <div class="form-group"><input type="file" id="csv-file" accept=".csv"></div>
+                <button class="btn" onclick="prosesCSV()">Unggah & Import CSV</button>
+            </div>
+        </div>
+
+        <div id="page-bobot" class="page">
+            <div class="card">
+                <h2>Form Pengaturan Bobot Kriteria (AHP)</h2>
+                <p class="muted" style="font-size:13px; color:var(--muted)">*Form input dinonaktifkan kecuali Anda masuk sebagai Verifikator.</p>
+                <br>
+                <div class="form-group"><label>C1: Harga Kamera (Cost)</label><input type="number" id="w-c1" class="bobot-input" step="0.01" value="0.40"></div>
+                <div class="form-group"><label>C2: Resolusi Sensor (Benefit)</label><input type="number" id="w-c2" class="bobot-input" step="0.01" value="0.20"></div>
+                <div class="form-group"><label>C3: Kemampuan Fitur Video (Benefit)</label><input type="number" id="w-c3" class="bobot-input" step="0.01" value="0.25"></div>
+                <div class="form-group"><label>C4: Ketahanan Daya Baterai (Benefit)</label><input type="number" id="w-c4" class="bobot-input" step="0.01" value="0.15"></div>
+            </div>
+        </div>
+
+        <div id="page-alternatif" class="page">
+            <div class="card">
+                <h2>Form Tabel Manajemen Alternatif</h2>
+                
+                <h3>Daftar Spesifikasi Kamera Aktif</h3>
+                <table>
+                    <thead>
+                        <tr><th>Nama Alternatif</th><th>C1: Harga</th><th>C2: Resolusi</th><th>C3: Video</th><th>C4: Baterai</th></tr>
+                    </thead>
+                    <tbody id="table-alternatif-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="page-kalkulasi" class="page">
+            <div class="card" id="calculation-engine-card" style="display: none;">
+                <h2>Calculation Module (Verifikator Only)</h2>
+                <p class="muted">Memicu integrasi komputasi normalisasi berbobot di sisi server.</p>
+                <button class="btn" style="width: 100%; padding: 15px;" onclick="prosesKalkulasiTOPSIS()">Hitung Ulang Rekomendasi</button>
+            </div>
+
+            <div id="section-hasil-topsis" class="card" style="background: #f0fdf4; border-left: 5px solid var(--accent);">
+                <h2>Form Recommendation (Hasil Perankingan Akhir TOPSIS)</h2>
+                <table>
+                    <thead>
+                        <tr><th style="width: 80px;">Peringkat</th><th>Model Kamera</th><th>Nilai V (Kedekatan Relatif)</th></tr>
+                    </thead>
+                    <tbody id="table-rekomendasi-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let currentRole = 'user';
+        const BASE_URL = 'http://localhost:3000/api';
+
+        function login() {
+            currentRole = document.getElementById('login-role').value;
+            document.getElementById('page-login').classList.remove('active');
+            document.getElementById('main-nav').style.display = 'flex';
+            
+            const badge = document.getElementById('user-role-badge');
+            badge.innerText = currentRole.toUpperCase();
+            badge.className = 'badge badge-' + currentRole;
+
+            // Kontrol visibilitas antarmuka sesuai aturan role pembagian tugas
+            document.getElementById('csv-upload-section').style.display = (currentRole === 'petugas' ? 'block' : 'none');
+            document.getElementById('calculation-engine-card').style.display = (currentRole === 'verifikator' ? 'block' : 'none');
+
+            // Kunci form bobot untuk selain verifikator
+            const bobotInputs = document.querySelectorAll('.bobot-input');
+            bobotInputs.forEach(input => input.disabled = (currentRole !== 'verifikator'));
+
+            renderAlternatifTable();
+            switchPage('dashboard');
+        }
+
+        function logout() {
+            document.getElementById('main-nav').style.display = 'none';
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-login').classList.add('active');
+        }
+
+        function switchPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-' + pageId).classList.add('active');
+        }
+
+        async function renderAlternatifTable() {
+            const response = await fetch(`${BASE_URL}/alternatif`);
+            const datasetKamera = await response.json();
+            const tbody = document.getElementById('table-alternatif-body');
+            tbody.innerHTML = '';
+            datasetKamera.forEach(item => {
+                tbody.innerHTML += `<tr><td><strong>${item.name}</strong></td><td>Rp ${item.data[0].toLocaleString('id-ID')}</td><td>${item.data[1]} MP</td><td>Skala ${item.data[2]}</td><td>${item.data[3]} Shots</td></tr>`;
+            });
+        }
+
+        async function prosesCSV() {
+            const fileInput = document.getElementById('csv-file');
+            if (fileInput.files.length === 0) return alert('Silakan pilih file CSV terlebih dahulu!');
+            
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const text = e.target.result;
+                const response = await fetch(`${BASE_URL}/upload-csv?role=${currentRole}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/csv' },
+                    body: text
+                });
+                
+                const resData = await response.json();
+                if(response.status === 403) return alert(resData.error);
+                
+                alert(resData.message);
+                renderAlternatifTable();
+            };
+            reader.readAsText(file);
+        }
+
+        async function prosesKalkulasiTOPSIS() {
+            const bobotData = [
+                parseFloat(document.getElementById('w-c1').value),
+                parseFloat(document.getElementById('w-c2').value),
+                parseFloat(document.getElementById('w-c3').value),
+                parseFloat(document.getElementById('w-c4').value)
+            ];
+
+            const response = await fetch(`${BASE_URL}/calculate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role: currentRole, bobot: bobotData })
+            });
+
+            const resData = await response.json();
+            if(response.status === 403) return alert(resData.error);
+
+            const recBody = document.getElementById('table-rekomendasi-body');
+            recBody.innerHTML = '';
+            resData.forEach((res, index) => {
+                recBody.innerHTML += `<tr><td><span class="badge" style="background:${index===0?'#fef3c7':'#e2e8f0'}; color:${index===0?'#d97706':'#333'}">#${index+1}</span></td><td><strong>${res.name}</strong></td><td><code>${res.score.toFixed(4)}</code></td></tr>`;
+            });
+        }
+    </script>
+</body>
+</html>
